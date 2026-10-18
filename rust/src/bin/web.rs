@@ -3561,7 +3561,14 @@ fn handle_conn(stream: &mut TcpStream) {
     head.push_str("\r\n");
     out.extend_from_slice(head.as_bytes());
     out.extend_from_slice(&resp.body);
-    let _ = stream.write_all(&out);
+    if io_backend::should_try_send_zc(out.len()) {
+        match io_backend::send_response_zc(stream, &out) {
+            Some(Ok(())) | None => {}
+            Some(Err(_)) => {}
+        }
+    } else {
+        let _ = stream.write_all(&out);
+    }
     let ms = t_req.elapsed().as_secs_f64() * 1000.0;
     eprintln!("[web] {method} {target} -> {} ({ms:.1} ms)", resp.code);
     let ua = headers
